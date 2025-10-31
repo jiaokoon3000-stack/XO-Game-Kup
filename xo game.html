@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+ 
+  <style>
+    :root{
+      --bg:#0b0d10; --panel:#12151c; --muted:#a8b3cf; --accent:#4ea4ff; --line:#273041; --win:#2fd27a;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; font-family: ui-sans-serif, system-ui, Segoe UI, Roboto, Arial; background:var(--bg); color:#eaf2ff; display:flex; align-items:center; justify-content:center}
+    .wrap{width:min(560px,96vw); padding:20px 18px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid #141a24; border-radius:18px; box-shadow:0 8px 30px rgba(0,0,0,.6)}
+    h1{margin:0 0 6px; font-weight:700; letter-spacing:.3px}
+    .subtitle{margin:0 0 16px; color:var(--muted); font-size:.95rem}
+
+    .toolbar{display:flex; gap:10px; align-items:center; justify-content:space-between; margin:8px 0 14px}
+    .group{display:flex; gap:10px; align-items:center}
+    label{font-size:.95rem; color:var(--muted)}
+    select,button{appearance:none; border:1px solid var(--line); background:var(--panel); color:#eaf2ff; padding:10px 12px; border-radius:12px; font-size:1rem}
+    button.primary{border-color:#224e7d; background:#0f2033}
+    button.primary:hover{background:#0d1928}
+    button:disabled{opacity:.6; cursor:not-allowed}
+
+    .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:6px 0 10px}
+    .cell{width:100%; aspect-ratio:1/1; border-radius:14px; border:1px solid var(--line); background:#0e121a; color:#f7fbff; font-size:clamp(2.2rem, 12vw, 3.2rem); font-weight:700; display:flex; align-items:center; justify-content:center; cursor:pointer; transition: transform .05s ease, box-shadow .15s ease, border-color .15s ease}
+    .cell:hover{box-shadow:0 0 0 2px rgba(78,164,255,.25) inset; border-color:#2a3b52}
+    .cell:active{transform:scale(.98)}
+    .cell.win{border-color: var(--win); box-shadow:0 0 12px rgba(47,210,122,.35)}
+
+    .status{display:flex; align-items:center; justify-content:space-between; margin:10px 0 14px; padding:8px 10px; border:1px dashed #1e2736; border-radius:12px; background:#0c1119}
+    .status strong{color:#fff}
+
+    .score{display:flex; gap:14px; color:var(--muted); font-size:.95rem}
+    .score b{color:#fff}
+
+    footer{margin-top:8px; color:var(--muted); font-size:.85rem}
+
+    @media (max-width:480px){
+      .wrap{padding:14px 12px}
+      .toolbar{flex-direction:column; align-items:stretch; gap:8px}
+      .group{justify-content:space-between}
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap" role="main" aria-label="XO กับ AI">
+    <h1>XO Game Kup</h1>
+    <p class="subtitle"></p>
+ <h2>You are X</h2>
+    <div class="toolbar" aria-label="แถบเครื่องมือ">
+      <div class="group">
+        <label for="level">ระดับความยาก</label>
+        <select id="level" aria-label="ระดับความยาก">
+          <option value="easy">ง่าย</option>
+          <option value="medium">ปานกลาง</option>
+          <option value="hard" selected>ยาก</option>
+        </select>
+      </div>
+      <div class="group">
+        <button id="swap" title="สลับฝั่งที่ผู้เล่นเริ่ม">ให้ AI เริ่มก่อน</button>
+        <button id="reset" class="primary" title="เริ่มเกมใหม่">เริ่มใหม่</button>
+      </div>
+    </div>
+
+    <section class="grid" id="board" role="grid" aria-label="กระดาน XO 3 แถว 3 คอลัมน์">
+      <button class="cell" data-i="0" role="gridcell" aria-label="ช่องที่ 1"></button>
+      <button class="cell" data-i="1" role="gridcell" aria-label="ช่องที่ 2"></button>
+      <button class="cell" data-i="2" role="gridcell" aria-label="ช่องที่ 3"></button>
+      <button class="cell" data-i="3" role="gridcell" aria-label="ช่องที่ 4"></button>
+      <button class="cell" data-i="4" role="gridcell" aria-label="ช่องที่ 5"></button>
+      <button class="cell" data-i="5" role="gridcell" aria-label="ช่องที่ 6"></button>
+      <button class="cell" data-i="6" role="gridcell" aria-label="ช่องที่ 7"></button>
+      <button class="cell" data-i="7" role="gridcell" aria-label="ช่องที่ 8"></button>
+      <button class="cell" data-i="8" role="gridcell" aria-label="ช่องที่ 9"></button>
+    </section>
+
+    <div class="status" id="status">
+      <div>ตาถัดไป: <strong id="turn">X</strong></div>
+      <div class="score" aria-live="polite" aria-label="คะแนนรวม">
+        <span>X: <b id="sx">0</b></span>
+        <span>O: <b id="so">0</b></span>
+        <span>เสมอ: <b id="sd">0</b></span>
+      </div>
+    </div>
+
+    <footer>Created by Mr.Wisut Mooleepun</footer>
+    
+  </main>
+
+  <script>
+    const HUMAN = 'X';
+    const AI = 'O';
+    const WIN_LINES = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    let board = Array(9).fill(null);
+    let current = 'X';
+    let thinking = false;
+    let difficulty = 'hard';
+    const score = JSON.parse(localStorage.getItem('xo-th-score') || '{"X":0,"O":0,"draw":0}');
+
+    const cells = Array.from(document.querySelectorAll('.cell'));
+    const turnEl = document.getElementById('turn');
+    const statusBox = document.getElementById('status');
+    const sx = document.getElementById('sx');
+    const so = document.getElementById('so');
+    const sd = document.getElementById('sd');
+    const levelSel = document.getElementById('level');
+
+    document.getElementById('reset').addEventListener('click', reset);
+    document.getElementById('swap').addEventListener('click', swapSide);
+    levelSel.addEventListener('change', (e)=>{ difficulty = e.target.value; });
+
+    cells.forEach(btn => btn.addEventListener('click', () => onHuman(+btn.dataset.i)));
+
+    function onHuman(i){
+      if (thinking) return;
+      if (board[i] || current !== HUMAN) return;
+      put(i, HUMAN);
+      if (checkEnd()) return;
+      aiTurn();
+    }
+
+    function aiTurn(){
+      if (thinking) return;
+      thinking = true;
+      setTimeout(()=>{
+        const move = bestMove(board.slice(), difficulty);
+        if (move !== -1) put(move, AI);
+        thinking = false;
+        checkEnd();
+      }, 220);
+    }
+
+    function put(i, who){
+      board[i] = who;
+      cells[i].textContent = who;
+      current = (who === 'X') ? 'O' : 'X';
+      turnEl.textContent = current;
+    }
+
+    function checkEnd(){
+      const result = terminal(board);
+      if (!result) return false;
+      if (result !== 'draw'){
+        const line = WIN_LINES.find(([a,b,c]) => board[a] && board[a]===board[b] && board[b]===board[c]);
+        if (line){ line.forEach(i=>cells[i].classList.add('win')); }
+      }
+      if (result==='draw') { score.draw++; announce('ผลลัพธ์: เสมอ'); }
+      else { score[result]++; announce('ผลลัพธ์: ' + result + ' ชนะ'); }
+      persistScore();
+      thinking = true;
+      return true;
+    }
+
+    function announce(text){ statusBox.firstElementChild.innerHTML = '<strong>'+text+'</strong>'; }
+
+    function persistScore(){
+      sx.textContent = score.X; so.textContent = score.O; sd.textContent = score.draw;
+      localStorage.setItem('xo-th-score', JSON.stringify(score));
+    }
+
+    function reset(){
+      board = Array(9).fill(null);
+      cells.forEach(c=>{ c.textContent=''; c.classList.remove('win'); });
+      current = 'X';
+      thinking = false;
+      turnEl.textContent = current;
+      statusBox.firstElementChild.innerHTML = 'ตาถัดไป: <strong id=\"turn\">X</strong>';
+    }
+
+    function swapSide(){
+      reset();
+      put(4, AI);
+      current = HUMAN; turnEl.textContent = HUMAN;
+    }
+
+    function bestMove(b, level){
+      if (level === 'easy' && Math.random() < 0.55){
+        const r = randomLegal(b); if (r !== -1) return r;
+      }
+      if (level === 'medium' && Math.random() < 0.20){
+        const r = randomLegal(b); if (r !== -1) return r;
+      }
+      const winNow = findImmediate(b, AI); if (winNow !== -1) return winNow;
+      const blockNow = findImmediate(b, HUMAN); if (blockNow !== -1) return blockNow;
+
+      let best = -Infinity, move = -1;
+      for (const i of legalMoves(b)){
+        b[i] = AI;
+        const val = minimax(b, 0, false, -Infinity, Infinity);
+        b[i] = null;
+        if (val > best){ best = val; move = i; }
+      }
+      return move;
+    }
+
+    function minimax(b, depth, isMax, alpha, beta){
+      const end = terminal(b);
+      if (end !== null) return evaluate(end, depth);
+
+      if (isMax){
+        let best = -Infinity;
+        for (const i of legalMoves(b)){
+          b[i] = AI;
+          best = Math.max(best, minimax(b, depth+1, false, alpha, beta));
+          b[i] = null;
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const i of legalMoves(b)){
+          b[i] = HUMAN;
+          best = Math.min(best, minimax(b, depth+1, true, alpha, beta));
+          b[i] = null;
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    function legalMoves(b){ const r=[]; for(let i=0;i<9;i++) if(!b[i]) r.push(i); return r; }
+    function randomLegal(b){ const m = legalMoves(b); return m.length ? m[Math.floor(Math.random()*m.length)] : -1; }
+
+    function terminal(b){
+      for (const [a,b2,c] of WIN_LINES){ if (b[a] && b[a]===b[b2] && b[b2]===b[c]) return b[a]; }
+      return b.every(Boolean) ? 'draw' : null;
+    }
+
+    function evaluate(result, depth){
+      if (result === AI) return 10 - depth;
+      if (result === HUMAN) return depth - 10;
+      return 0;
+    }
+
+    function findImmediate(b, who){
+      for (const i of legalMoves(b)){
+        b[i] = who; const t = terminal(b); b[i] = null; if (t === who) return i;
+      }
+      return -1;
+    }
+
+    (function init(){
+      persistScore();
+    })();
+  </script>
+</body>
+</html>
